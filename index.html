@@ -1,0 +1,756 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>腳本分鏡工作台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky toolbar over a desk; a paper "sheet" holds the title block, then one shared shot list that reads as an AV script (畫面 | 聲音) or a storyboard (畫格 | 旁白·字幕·台詞). Paper stays white in both themes, like a printed page. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --ink:#141B24; --muted:#5C6877; --line:#D5DBE2;
+  --accent:#2457D6; --accent-ink:#FFFFFF; --soft:#E3E9F3; --danger:#B8282F;
+  --paper:#FFFFFF; --paper-ink:#141B24; --paper-muted:#5C6877; --paper-line:#D5DBE2; --paper-field:#F5F7FA;
+  --c-visual:#3B4654; --c-sup:#9A5A00; --c-vo:#2457D6; --c-dia:#17724C; --c-sfx:#6D3AB5;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E131A; --surface:#161D27; --ink:#E7ECF2; --muted:#98A5B5; --line:#2A3441;
+    --accent:#7EA2FF; --accent-ink:#0B1220; --soft:#1E2938; --danger:#FF8A8F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E131A; --surface:#161D27; --ink:#E7ECF2; --muted:#98A5B5; --line:#2A3441;
+  --accent:#7EA2FF; --accent-ink:#0B1220; --soft:#1E2938; --danger:#FF8A8F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:0 max(16px,env(safe-area-inset-left,0px))}
+.bar-in{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
+.spacer{flex:1 1 0}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer;line-height:1.3}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn.accent{border-color:var(--accent);color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--muted);padding:7px 16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:500}
+.mono{font-family:var(--font-mono)}
+.muted{color:var(--muted)}
+#saveState{font-size:12px}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:40;display:flex;flex-direction:column}
+.menu button{border:0;background:none;color:var(--ink);text-align:left;padding:8px 10px;border-radius:5px;cursor:pointer}
+.menu button:hover{background:var(--soft)}
+main{max-width:1100px;margin:0 auto;padding-top:18px;display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.panel h2{font-size:15px;margin:0}
+.panel-actions{display:flex;flex-wrap:wrap;gap:8px}
+.plist{display:flex;flex-direction:column}
+.pitem{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 0;border-top:1px solid var(--line)}
+.pitem .pt{flex:1 1 200px;min-width:0}
+.pitem .pt b{display:block;overflow-wrap:anywhere}
+.pitem small{color:var(--muted)}
+.badge{font:500 11px var(--font-mono);background:var(--soft);color:var(--accent);padding:1px 7px;border-radius:99px}
+
+/* paper */
+.sheet{background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-line);border-radius:4px;color-scheme:light}
+.sheet input,.sheet select,.sheet textarea{color:var(--paper-ink);background:var(--paper-field);border:1px solid var(--paper-line);border-radius:4px;padding:6px 8px;width:100%;min-width:0}
+.sheet textarea{resize:none;overflow:hidden;display:block;line-height:1.5}
+.sheet input::placeholder,.sheet textarea::placeholder{color:#8B96A4}
+.head{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.head-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.hf{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hf.wide{grid-column:1/-1}
+.hl{font:500 11px var(--font-mono);letter-spacing:.08em;color:var(--paper-muted)}
+.hf.title input{font-size:22px;font-weight:700;padding:8px 10px}
+.meter{display:flex;flex-direction:column;gap:6px}
+.mbar{height:6px;border-radius:99px;background:#E4E9EF;overflow:hidden}
+.mfill{height:100%;width:0;background:#2457D6;border-radius:99px;transition:width .2s}
+.meter.over .mfill{background:#B8282F}
+#mtext{font:12px var(--font-mono);color:var(--paper-muted)}
+.meter.over #mtext{color:#B8282F}
+
+.table{padding:0}
+.colhead,.row{display:grid;gap:14px;padding:12px 18px}
+.colhead{border-bottom:2px solid var(--paper-ink);padding-block:10px;position:relative}
+.colhead span{font:500 11px var(--font-mono);letter-spacing:.08em;color:var(--paper-muted)}
+.script,.table[data-mode="script"] .colhead{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr) 84px}
+.board,.table[data-mode="board"] .colhead{grid-template-columns:64px minmax(0,1.1fr) minmax(0,1fr)}
+.row{border-top:1px solid var(--paper-line);position:relative}
+.row:first-of-type{border-top:0}
+.no{display:flex;flex-direction:column;gap:2px}
+.no b{font:500 16px var(--font-mono)}
+.tc{font:10.5px var(--font-mono);color:var(--paper-muted);line-height:1.3}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.fld{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tag{align-self:flex-start;font:600 10.5px var(--font-mono);letter-spacing:.06em;color:#fff;padding:1px 7px;border-radius:3px;background:var(--c-visual)}
+.t-sup{background:var(--c-sup)} .t-vo{background:var(--c-vo)} .t-dia{background:var(--c-dia)} .t-sfx{background:var(--c-sfx)}
+.secc input,.secline input{text-align:center;font-family:var(--font-mono)}
+.secline{display:flex;align-items:center;gap:8px}
+.secline input{width:84px}
+.tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.tbtn{border:1px solid var(--paper-line);background:#fff;color:var(--paper-muted);border-radius:4px;padding:2px 9px;font-size:12px;cursor:pointer}
+.tbtn:hover{color:var(--paper-ink);border-color:var(--paper-ink)}
+.tbtn.warn{color:#B8282F;border-color:#B8282F}
+.frame{position:relative;width:100%;background:#fff;border:1px dashed #B7C0CB;border-radius:2px;display:grid;place-items:center;overflow:hidden}
+.frame:focus-visible{outline:2px solid #2457D6}
+.frame img{width:100%;height:100%;object-fit:cover;display:block}
+.frame .ph{display:flex;flex-direction:column;gap:4px;text-align:center;padding:12px;color:#7A8594;font-size:13px}
+.frame .ph b{font:500 12px var(--font-mono);letter-spacing:.1em;color:#5C6877}
+.frame.busy img{opacity:.35}
+.busytxt{position:absolute;inset:auto 0 8px 0;text-align:center;font:500 12px var(--font-mono);color:#2457D6}
+.fa{display:flex;flex-wrap:wrap;gap:6px}
+.fa .btn{background:#fff;color:var(--paper-ink);border-color:var(--paper-line)}
+.fa .btn.accent{color:#2457D6;border-color:#2457D6}
+.addbar{display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;border-top:1px solid var(--paper-line)}
+.addbar .btn{background:#fff;color:var(--paper-ink);border-color:var(--paper-line)}
+.addbar .btn.accent{color:#2457D6;border-color:#2457D6}
+.note{font-size:12px;color:var(--muted)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;z-index:60;max-width:min(90vw,520px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+
+@media (max-width:760px){
+  .colhead{display:none}
+  .script,.board{grid-template-columns:1fr !important}
+  .no{flex-direction:row;align-items:baseline;gap:10px}
+  .head{padding:16px}
+  .hf.title input{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){.mfill{transition:none}}
+
+/* PDF pages (always light, fixed pixel size, rasterised by html2canvas) */
+.pdfhost{position:fixed;left:-12000px;top:0;z-index:-1}
+.pdfpage{width:794px;height:1123px;background:#fff;color:#141B24;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:12px;line-height:1.5;padding:34px 40px 26px;display:flex;flex-direction:column;box-sizing:border-box;margin-bottom:20px}
+.pdfhead{display:flex;justify-content:space-between;font:500 10px "IBM Plex Mono",monospace;letter-spacing:.1em;color:#5C6877;border-bottom:1px solid #D5DBE2;padding-bottom:8px;margin-bottom:12px}
+.pdfbody{flex:1;min-height:0;overflow:hidden}
+.pdffoot{font:10px "IBM Plex Mono",monospace;color:#5C6877;text-align:right;padding-top:6px;border-top:1px solid #D5DBE2}
+.pdfmeta h1{font-size:24px;margin:0 0 8px}
+.pdfmeta .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin-bottom:8px}
+.pdfmeta .grid div{font-size:11px}
+.pdfmeta .grid i{display:block;font:normal 500 9px "IBM Plex Mono",monospace;letter-spacing:.08em;color:#5C6877}
+.pdfmeta .msg{font-size:12px;border-left:3px solid #2457D6;padding:2px 0 2px 10px;margin:8px 0 10px;white-space:pre-wrap}
+.pcol{display:grid;gap:12px;border-bottom:2px solid #141B24;padding:6px 0;font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.08em;color:#5C6877}
+.pr{display:grid;gap:12px;padding:10px 0;border-bottom:1px solid #D5DBE2}
+.pcol.s,.pr.s{grid-template-columns:50px 1fr 1fr 44px}
+.pcol.b,.pr.b{grid-template-columns:50px 330px 1fr}
+.pr .n{font:500 14px "IBM Plex Mono",monospace}
+.pr .n small{display:block;font:9.5px "IBM Plex Mono",monospace;color:#5C6877}
+.pr .t{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:5px}
+.pr .shot{font:500 10px "IBM Plex Mono",monospace;color:#5C6877;margin-bottom:2px}
+.pr .tg{display:inline-block;font:600 9px "IBM Plex Mono",monospace;letter-spacing:.06em;color:#fff;padding:0 6px;border-radius:3px;margin-right:6px;vertical-align:1px}
+.pr .sec{font:500 11px "IBM Plex Mono",monospace;text-align:right}
+.pr .fr{border:1px solid #B7C0CB;background:#fff;display:block;object-fit:cover}
+.pr .fr.empty{border-style:dashed;background:#F5F7FA}
+</style>
+
+<header class="bar">
+  <div class="bar-in">
+    <button id="btnProjects" class="btn" type="button" aria-expanded="false">專案</button>
+    <div class="seg" role="group" aria-label="檢視模式">
+      <button type="button" data-mode="script" aria-pressed="true">劇本</button>
+      <button type="button" data-mode="board" aria-pressed="false">分鏡</button>
+    </div>
+    <span id="saveState" class="mono muted"></span>
+    <div class="spacer"></div>
+    <div class="menuwrap" id="pdfWrap">
+      <button id="btnPdf" class="btn primary" type="button" aria-haspopup="true" aria-expanded="false">匯出 PDF ▾</button>
+      <div id="pdfMenu" class="menu" hidden>
+        <button type="button" data-k="current">目前檢視（<span id="pdfCur">劇本</span>）</button>
+        <button type="button" data-k="both">劇本＋分鏡合併成一份</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="projectsPanel" class="panel" hidden>
+    <h2>我的專案</h2>
+    <div class="panel-actions">
+      <button id="pNew" class="btn sm" type="button">＋ 新專案</button>
+      <button id="pDup" class="btn sm" type="button">另存目前專案為副本</button>
+      <button id="pExport" class="btn sm" type="button">備份目前專案（JSON）</button>
+      <button id="pImport" class="btn sm" type="button">匯入 JSON</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div id="plist" class="plist"></div>
+    <p class="note" id="storeNote"></p>
+  </section>
+
+  <section class="sheet head" id="head" aria-label="專案資訊"></section>
+
+  <section class="sheet table" id="rows" data-mode="script" aria-label="鏡頭列表"></section>
+  <div class="sheet" style="margin-top:-16px;border-top:0;border-radius:0 0 4px 4px">
+    <div class="addbar">
+      <button id="addRow" class="btn" type="button">＋ 新增鏡頭</button>
+      <button id="batch" class="btn accent" type="button" hidden>為空白畫格畫草圖</button>
+      <span class="note" id="batchNote" style="align-self:center"></span>
+    </div>
+  </div>
+  <p class="note">畫格的草圖由 Claude 依「畫面說明」畫成黑白線稿；也可以上傳或直接貼上（先點一下畫格再貼）自己的圖片。劇本與分鏡共用同一份鏡頭資料，切換模式不會遺失內容。</p>
+</main>
+
+<datalist id="shots">
+  <option value="大遠景 EWS"><option value="全景 WS"><option value="中景 MS"><option value="中近景 MCU"><option value="近景 CU"><option value="特寫 ECU"><option value="過肩 OTS"><option value="主觀 POV"><option value="俯拍 High"><option value="仰拍 Low"><option value="推 Push in"><option value="拉 Pull out"><option value="搖 Pan"><option value="移 Track"><option value="手持 Handheld"><option value="空鏡 Insert">
+</datalist>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(() => {
+'use strict';
+document.documentElement.lang = 'zh-Hant';
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const rid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+const clone = o => JSON.parse(JSON.stringify(o));
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'value') e.value = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(c)); }
+  return e;
+}
+let toastT = null;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800); }
+function autosize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+const pad2 = n => String(n).padStart(2, '0');
+const fmtT = t => pad2(Math.floor(t / 60)) + ':' + pad2(Math.floor(t % 60));
+const fmtN = n => { const r = Math.round(n * 2) / 2; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+const svgUrl = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+
+/* ---------- model ---------- */
+const RATIOS = { '16:9': [16, 9, 320, 180], '9:16': [9, 16, 180, 320], '1:1': [1, 1, 240, 240], '4:3': [4, 3, 320, 240], '4:5': [4, 5, 216, 270], '2.39:1': [239, 100, 358, 150] };
+const KINDS = { visual: ['畫面', 'visual'], super: ['SUPER 字幕', 'sup'], vo: ['VO 旁白', 'vo'], dialogue: ['台詞', 'dia'], sfx: ['音效／音樂', 'sfx'] };
+const newRow = (o = {}) => ({ id: 'r' + rid(), shot: '', visual: '', super: '', vo: '', dialogue: '', sfx: '', sec: '', ...o });
+const today = () => new Date().toLocaleDateString('en-CA');
+function blankProject() {
+  return { id: 'p' + rid(), title: '未命名劇本', client: '', product: '', writer: '', version: 'V1', date: today(), target: 30, ratio: '16:9', message: '', rows: [newRow(), newRow(), newRow()], updated: Date.now(), frames: {}, _pristine: true };
+}
+function sampleProject() {
+  const p = blankProject();
+  p.title = '範例：街角咖啡 30 秒（可直接改寫）';
+  p.client = '（範例客戶）'; p.product = '早晨第一杯'; p.message = '每個城市都有一扇先亮起來的窗。';
+  p.rows = [
+    newRow({ shot: '全景 WS', visual: '清晨，街角咖啡店的捲門升起，第一束光落在吧檯上。', vo: '每個城市，都有一扇先亮起來的窗。' }),
+    newRow({ shot: '特寫 ECU', visual: '手沖壺的細水流落進濾杯，蒸氣緩緩升起。', super: '現磨・現沖', sfx: '水聲，環境人聲漸入' }),
+    newRow({ shot: '中景 MS', visual: '客人接過紙杯，向吧檯後的店員點頭微笑。', dialogue: '店員：早，老樣子？', super: '街角咖啡・每天 7:00 開門' })
+  ];
+  return p;
+}
+const META = ['title', 'client', 'product', 'writer', 'version', 'date', 'target', 'ratio', 'message'];
+function serialize(p) { const o = { id: p.id, updated: p.updated, rows: p.rows }; META.forEach(k => { o[k] = p[k]; }); return clone(o); }
+function hydrate(d) {
+  const p = Object.assign(blankProject(), clone(d), { frames: {}, _pristine: false });
+  p.rows = (p.rows || []).map(r => newRow(r)); if (!p.rows.length) p.rows = [newRow()];
+  if (!RATIOS[p.ratio]) p.ratio = '16:9';
+  return p;
+}
+
+/* time estimate: Mandarin VO ≈ 4.2 字/秒, English ≈ 2.6 words/秒 */
+const CJK = /[㐀-鿿豈-﫿]/g;
+function estSec(r) {
+  const t = (r.vo || '') + ' ' + (r.dialogue || '');
+  const c = (t.match(CJK) || []).length;
+  const w = (t.replace(CJK, ' ').match(/[A-Za-z0-9']+/g) || []).length;
+  const s = c / 4.2 + w / 2.6; return s ? Math.max(1, Math.round(s * 2) / 2) : 0;
+}
+function secOf(r) { const m = parseFloat(r.sec); return Number.isFinite(m) && m > 0 ? m : estSec(r); }
+
+/* ---------- state ---------- */
+let P = sampleProject();
+let mode = lsGet('sb.mode') === 'board' ? 'board' : 'script';
+let db = null, uid = null, sampleFn = null, dl = null;
+let dbList = new Map(), memList = [P], listLoaded = false, unsubF = null;
+const busyIds = new Set(), ctls = new Map();
+let batchCtl = null, dirty = false, saving = false, saveTimer = null;
+const ppath = id => `data/users/${uid}/proj-${id}`;
+const setSave = t => { $('#saveState').textContent = t; };
+
+/* ---------- saving ---------- */
+function touch() {
+  P._pristine = false; P.updated = Date.now();
+  if (!db && !memList.includes(P)) memList.push(P);
+  dirty = true; setSave(db ? '編輯中…' : '未存檔（僅在此分頁）');
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, 900);
+}
+async function flush() {
+  if (!db || !uid || !dirty) return;
+  if (saving) { saveTimer = setTimeout(flush, 400); return; }
+  const proj = P; saving = true; dirty = false;
+  try { await db.doc(ppath(proj.id)).set(serialize(proj)); setSave('已存檔 ' + pad2(new Date().getHours()) + ':' + pad2(new Date().getMinutes())); lsSet('sb.last', proj.id); }
+  catch (e) { dirty = true; setSave(e && e.code === 'quota_exceeded' ? '存檔失敗：空間已滿' : '存檔失敗，下次編輯時會重試'); }
+  finally { saving = false; if (dirty && saveTimer == null) saveTimer = setTimeout(flush, 900); }
+}
+async function flushNow() { clearTimeout(saveTimer); saveTimer = null; await flush(); }
+function subFrames() {
+  if (unsubF) { unsubF(); unsubF = null; }
+  if (!db || !uid) return;
+  const pid = P.id;
+  unsubF = db.doc(ppath(pid)).collection('frames').onSnapshot(snap => {
+    if (P.id !== pid) return;
+    const nf = {}; snap.docs.forEach(d => { nf[d.id] = clone(d.data()); });
+    const old = P.frames; P.frames = nf;
+    new Set([...Object.keys(old), ...Object.keys(nf)]).forEach(id => { if ((old[id] && old[id].data) !== (nf[id] && nf[id].data)) refreshFrame(id); });
+  }, () => {});
+}
+
+/* ---------- head ---------- */
+function field(label, key, o = {}) {
+  const id = 'f-' + key;
+  const el = o.area ? h('textarea', { id, rows: 1, placeholder: o.ph || '' })
+    : o.select ? h('select', { id }, o.select.map(v => h('option', { value: v, text: v })))
+    : h('input', { id, type: o.type || 'text', placeholder: o.ph || '', min: o.type === 'number' ? 0 : null });
+  el.value = P[key] == null ? '' : P[key];
+  el.addEventListener('input', () => {
+    P[key] = o.num ? (parseFloat(el.value) || 0) : el.value; touch();
+    if (key === 'target') updateMeter(); if (o.area) autosize(el);
+  });
+  if (key === 'ratio') el.addEventListener('change', renderRows);
+  return h('label', { class: 'hf ' + (o.cls || '') }, h('span', { class: 'hl', text: label }), el);
+}
+function renderHead() {
+  const box = $('#head'); box.replaceChildren();
+  box.append(
+    field('專案名稱 TITLE', 'title', { cls: 'title' }),
+    h('div', { class: 'head-grid' },
+      field('客戶／品牌 CLIENT', 'client'), field('產品／主題 PRODUCT', 'product'), field('撰稿 WRITER', 'writer'),
+      field('版本 VERSION', 'version'), field('日期 DATE', 'date', { type: 'date' }),
+      field('目標長度（秒）DURATION', 'target', { type: 'number', num: true }),
+      field('畫幅 RATIO', 'ratio', { select: Object.keys(RATIOS) })),
+    field('核心訊息 KEY MESSAGE', 'message', { area: true, cls: 'wide', ph: '這支片要讓人記住的一句話' }),
+    h('div', { class: 'meter', id: 'meter' }, h('div', { class: 'mbar' }, h('div', { class: 'mfill', id: 'mfill' })), h('div', { id: 'mtext' }))
+  );
+  box.querySelectorAll('textarea').forEach(t => requestAnimationFrame(() => autosize(t)));
+}
+function updateMeter() {
+  const t = P.rows.reduce((s, r) => s + secOf(r), 0), tar = Number(P.target) || 0;
+  const over = tar && t > tar + 0.5;
+  $('#mfill').style.width = (tar ? Math.min(100, t / tar * 100) : 0) + '%';
+  $('#meter').classList.toggle('over', !!over);
+  $('#mtext').textContent = `預估 ${fmtN(t)} 秒${tar ? ' ／ 目標 ' + tar + ' 秒' : ''} · ${P.rows.length} 個鏡頭${over ? ' · 超出 ' + fmtN(t - tar) + ' 秒' : ''}`;
+}
+function updateTimes() {
+  let t = 0;
+  P.rows.forEach(r => {
+    const el = document.querySelector(`.row[data-id="${r.id}"]`); const d = secOf(r);
+    if (el) {
+      const tc = el.querySelector('.tc'); if (tc) tc.textContent = d ? fmtT(t) + '–' + fmtT(t + d) : fmtT(t);
+      const inp = el.querySelector('input.sec'); if (inp) inp.placeholder = estSec(r) ? '≈' + fmtN(estSec(r)) : '—';
+    }
+    t += d;
+  });
+}
+
+/* ---------- rows ---------- */
+function area(r, key, ph) {
+  const [t, c] = KINDS[key];
+  const ta = h('textarea', { rows: 1, placeholder: ph || '', 'aria-label': t }); ta.value = r[key] || '';
+  ta.addEventListener('input', () => { r[key] = ta.value; autosize(ta); touch(); if (key === 'vo' || key === 'dialogue') { updateTimes(); updateMeter(); } });
+  return h('div', { class: 'fld' }, h('span', { class: 'tag t-' + c, text: t }), ta);
+}
+function shotInput(r) {
+  const i = h('input', { type: 'text', list: 'shots', placeholder: '景別／運鏡（如：中景 MS、推）', 'aria-label': '景別或運鏡' }); i.value = r.shot || '';
+  i.addEventListener('input', () => { r.shot = i.value; touch(); }); return i;
+}
+function secInput(r) {
+  const i = h('input', { type: 'number', min: 0, step: 0.5, class: 'sec', 'aria-label': '秒數' }); i.value = r.sec || '';
+  i.addEventListener('input', () => { r.sec = i.value; touch(); updateTimes(); updateMeter(); }); return i;
+}
+function noCell(r, i) { return h('div', { class: 'no' }, h('b', { text: pad2(i + 1) }), h('span', { class: 'tc' })); }
+function tools(i) {
+  const b = (t, l, fn) => h('button', { class: 'tbtn', type: 'button', 'aria-label': l, title: l, onclick: fn, text: t });
+  const del = h('button', { class: 'tbtn', type: 'button', 'aria-label': '刪除此鏡', text: '刪除' });
+  let armed = null;
+  del.addEventListener('click', () => {
+    if (armed) { clearTimeout(armed); delRow(i); return; }
+    del.classList.add('warn'); del.textContent = '再按一次確認';
+    armed = setTimeout(() => { armed = null; del.classList.remove('warn'); del.textContent = '刪除'; }, 3000);
+  });
+  return h('div', { class: 'tools' }, b('↑ 上移', '上移', () => moveRow(i, -1)), b('↓ 下移', '下移', () => moveRow(i, 1)), b('複製', '複製此鏡', () => dupRow(i)), b('＋ 下方插入', '在下方插入鏡頭', () => addRow(i + 1)), del);
+}
+function scriptRow(r, i) {
+  return h('div', { class: 'row script', 'data-id': r.id }, noCell(r, i),
+    h('div', { class: 'col' }, shotInput(r), area(r, 'visual', '這一格看到什麼：場景、人物、動作、構圖'), area(r, 'super', '螢幕上的字（可留空）')),
+    h('div', { class: 'col' }, area(r, 'vo', '旁白／畫外音'), area(r, 'dialogue', '角色：台詞'), area(r, 'sfx', '音效、音樂、環境聲')),
+    h('div', { class: 'secc' }, secInput(r)), tools(i));
+}
+function boardRow(r, i) {
+  const fa = h('div', { class: 'fa', 'data-fa': r.id }); paintActions(fa, r);
+  return h('div', { class: 'row board', 'data-id': r.id }, noCell(r, i),
+    h('div', { class: 'col' }, frameBox(r), fa, shotInput(r), area(r, 'visual', '畫面說明：場景、人物、動作、構圖')),
+    h('div', { class: 'col' }, area(r, 'vo', '旁白／畫外音'), area(r, 'super', '螢幕上的字'), area(r, 'dialogue', '角色：台詞'), area(r, 'sfx', '音效、音樂、環境聲'),
+      h('div', { class: 'secline' }, h('span', { class: 'hl', text: '秒數' }), secInput(r))), tools(i));
+}
+function renderRows() {
+  const box = $('#rows'); box.replaceChildren(); box.dataset.mode = mode;
+  box.append(mode === 'board'
+    ? h('div', { class: 'colhead board' }, h('span', { text: '鏡號' }), h('span', { text: '畫格 FRAME' }), h('span', { text: '旁白 · 字幕 · 台詞' }))
+    : h('div', { class: 'colhead script' }, h('span', { text: '鏡號' }), h('span', { text: '畫面 VIDEO' }), h('span', { text: '聲音 AUDIO' }), h('span', { text: '秒', style: 'text-align:center' })));
+  P.rows.forEach((r, i) => box.append(mode === 'board' ? boardRow(r, i) : scriptRow(r, i)));
+  requestAnimationFrame(() => box.querySelectorAll('textarea').forEach(autosize));
+  updateTimes(); updateMeter(); updateBatchBtn();
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  $('#pdfCur').textContent = mode === 'board' ? '分鏡' : '劇本';
+}
+function renderAll() { renderHead(); renderRows(); renderProjects(); }
+function focusRow(i) { const el = $('#rows').querySelectorAll('.row')[i]; const t = el && el.querySelector('textarea'); if (t) { t.focus(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+function addRow(at) { P.rows.splice(at, 0, newRow()); touch(); renderRows(); focusRow(at); }
+function moveRow(i, d) { const j = i + d; if (j < 0 || j >= P.rows.length) return; [P.rows[i], P.rows[j]] = [P.rows[j], P.rows[i]]; touch(); renderRows(); }
+function dupRow(i) {
+  const src = P.rows[i], c = newRow({ ...src, id: 'r' + rid() }); P.rows.splice(i + 1, 0, c);
+  if (P.frames[src.id]) setFrame(c.id, clone(P.frames[src.id])); touch(); renderRows();
+}
+function delRow(i) {
+  const r = P.rows[i]; P.rows.splice(i, 1);
+  if (P.frames[r.id]) { delete P.frames[r.id]; if (db && uid) db.doc(ppath(P.id)).collection('frames').doc(r.id).delete().catch(() => {}); }
+  if (!P.rows.length) P.rows.push(newRow()); touch(); renderRows();
+}
+
+/* ---------- frames & images ---------- */
+function frameBox(r) {
+  const [a, b] = RATIOS[P.ratio];
+  const el = h('div', { class: 'frame', 'data-frame': r.id, tabindex: '0', style: `aspect-ratio:${a}/${b}`, 'aria-label': '分鏡畫格：可貼上或拖入圖片' });
+  paintFrame(el, r.id);
+  el.addEventListener('paste', e => {
+    const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); useFile(r, f); }
+  });
+  el.addEventListener('dragover', e => e.preventDefault());
+  el.addEventListener('drop', e => { const f = [...(e.dataTransfer.files || [])].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); useFile(r, f); } });
+  return el;
+}
+function paintFrame(el, id) {
+  el.replaceChildren(); const f = P.frames[id], busy = busyIds.has(id);
+  el.classList.toggle('busy', busy);
+  if (f) el.append(h('img', { src: f.kind === 'svg' ? svgUrl(f.data) : f.data, alt: '分鏡畫格' }));
+  else el.append(h('div', { class: 'ph' }, h('b', { text: '空白畫格' }), h('span', { text: '寫好畫面說明後讓 Claude 畫草圖，或上傳／貼上圖片' })));
+  if (busy) el.append(h('div', { class: 'busytxt', text: 'Claude 正在畫草圖…' }));
+}
+function paintActions(fa, r) {
+  fa.replaceChildren(); const id = r.id, f = P.frames[id];
+  if (busyIds.has(id)) { fa.append(h('button', { class: 'btn sm', type: 'button', onclick: () => { const c = ctls.get(id); if (c) c.abort(); }, text: '停止' })); return; }
+  fa.append(h('button', { class: 'btn sm accent', type: 'button', disabled: !sampleFn, title: sampleFn ? '依「畫面說明」由 Claude 畫黑白線稿' : '此環境未啟用 Claude 草圖', onclick: () => sketch(r), text: f && f.kind === 'svg' ? '重畫草圖' : 'Claude 草圖' }));
+  const inp = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  inp.addEventListener('change', () => { if (inp.files[0]) useFile(r, inp.files[0]); inp.value = ''; });
+  fa.append(h('button', { class: 'btn sm', type: 'button', onclick: () => inp.click(), text: '上傳圖片' }), inp);
+  if (f) fa.append(h('button', { class: 'btn sm', type: 'button', onclick: () => clearFrame(id), text: '清除' }));
+}
+function refreshFrame(id) {
+  const r = P.rows.find(x => x.id === id); if (!r) return;
+  document.querySelectorAll(`[data-frame="${id}"]`).forEach(el => paintFrame(el, id));
+  document.querySelectorAll(`[data-fa="${id}"]`).forEach(el => paintActions(el, r));
+  updateBatchBtn();
+}
+function refreshAllActions() { P.rows.forEach(r => document.querySelectorAll(`[data-fa="${r.id}"]`).forEach(el => paintActions(el, r))); updateBatchBtn(); }
+function setFrame(id, f) {
+  P.frames[id] = f; refreshFrame(id); touch();
+  if (db && uid) db.doc(ppath(P.id)).collection('frames').doc(id).set({ ...f, updated: Date.now() }).catch(() => setSave('圖片存檔失敗'));
+}
+function clearFrame(id) {
+  delete P.frames[id]; refreshFrame(id); touch();
+  if (db && uid) db.doc(ppath(P.id)).collection('frames').doc(id).delete().catch(() => {});
+}
+async function fileToJpeg(file) {
+  const bmp = await createImageBitmap(file); let max = 1000;
+  for (const q of [0.82, 0.7, 0.58, 0.45]) {
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q); if (d.length < 190000) return d; max = Math.round(max * 0.8);
+  }
+  throw new Error('big');
+}
+async function useFile(r, file) {
+  try { const d = await fileToJpeg(file); setFrame(r.id, { kind: 'img', data: d }); }
+  catch { toast('這張圖片無法讀取或太大，請換一張'); }
+}
+
+/* ---------- Claude sketches ---------- */
+function promptFor(r, W, H) {
+  return `你是資深分鏡師。請把下面這個鏡頭畫成一張黑白分鏡草圖，只輸出一個 SVG，不要任何解釋，也不要程式碼圍欄。
+
+要求：
+- 根節點 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">，第一個元素是白色背景矩形。
+- 風格：分鏡師的鉛筆／馬克筆線稿。線條用 #1b1f24，陰影用 #cfd5dc 與 #aab3bd 兩階灰，全圖只允許一個強調色 #d7263d，用來標出畫面主體或運動方向。
+- 人物用簡化的圓頭加身體輪廓，場景用基本幾何體；注意景別、前中後景層次與構圖；有鏡頭運動時用箭頭示意。
+- 所有形狀都明確寫 fill 與 stroke；不要文字、不要漸層與濾鏡、不要 script、foreignObject、image 或任何外部引用；全部內容不超過 6000 個字元。
+
+畫幅：${P.ratio}
+景別／運鏡：${r.shot || '（未指定，請選最合適的）'}
+畫面說明：${r.visual}
+${r.super ? '螢幕字幕（僅供理解，請不要畫出文字）：' + r.super + '\n' : ''}${r.vo ? '旁白（供理解氣氛）：' + r.vo + '\n' : ''}${r.dialogue ? '台詞：' + r.dialogue + '\n' : ''}${P.message ? '整支片的核心訊息：' + P.message + '\n' : ''}`;
+}
+function cleanSvg(text, W, H) {
+  const m = String(text).match(/<svg[\s\S]*<\/svg>/i); if (!m) return null;
+  const doc = new DOMParser().parseFromString(m[0], 'image/svg+xml'), root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
+  root.querySelectorAll('script,foreignObject,image,iframe,a,use,style,animate,animateTransform,animateMotion,set,filter').forEach(n => n.remove());
+  [root, ...root.querySelectorAll('*')].forEach(n => [...n.attributes].forEach(a => {
+    const k = a.name.toLowerCase();
+    if (k.startsWith('on') || k === 'href' || k.endsWith(':href') || /url\s*\(\s*['"]?\s*(https?:|data:)/i.test(a.value)) n.removeAttribute(a.name);
+  }));
+  root.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); root.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  root.setAttribute('width', W); root.setAttribute('height', H);
+  const bg = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  bg.setAttribute('width', W); bg.setAttribute('height', H); bg.setAttribute('fill', '#ffffff'); root.insertBefore(bg, root.firstChild);
+  const out = new XMLSerializer().serializeToString(root); return out.length < 120000 ? out : null;
+}
+function sketchErr(e) {
+  switch (e && e.code) {
+    case 'not_granted': return '你沒有允許使用 Claude，所以無法畫草圖';
+    case 'rate_limited': return '使用太頻繁或已達用量上限，請稍後再試';
+    case 'bad_svg': return 'Claude 回傳的圖形無法使用，請再按一次';
+    case 'refused': return '這段畫面說明無法繪製，請換個描述';
+    case 'session_expired': return '登入已過期，請重新整理頁面';
+    default: return '草圖生成失敗，請再試一次';
+  }
+}
+async function sketch(r) {
+  if (!sampleFn) return false;
+  if (!(r.visual || '').trim()) { toast('先寫一下「畫面說明」，Claude 才知道要畫什麼'); return false; }
+  const proj = P, [, , W, H] = RATIOS[P.ratio], ctl = new AbortController();
+  ctls.set(r.id, ctl); busyIds.add(r.id); refreshFrame(r.id);
+  try {
+    const { text } = await sampleFn(promptFor(r, W, H), { cache: false, signal: ctl.signal });
+    const svg = cleanSvg(text, W, H); if (!svg) throw { code: 'bad_svg' };
+    if (P === proj) setFrame(r.id, { kind: 'svg', data: svg });
+    return true;
+  } catch (e) { if (!e || e.code !== 'cancelled') toast(sketchErr(e)); return false; }
+  finally { busyIds.delete(r.id); ctls.delete(r.id); if (P === proj) refreshFrame(r.id); }
+}
+function updateBatchBtn() {
+  const b = $('#batch'); b.hidden = !sampleFn || mode !== 'board';
+  const n = P.rows.filter(r => (r.visual || '').trim() && !P.frames[r.id]).length;
+  if (!batchCtl) { b.textContent = `為空白畫格畫草圖（${n}）`; b.disabled = n === 0; }
+}
+async function batchSketch() {
+  if (batchCtl) { batchCtl.abort(); ctls.forEach(c => c.abort()); return; }
+  const todo = P.rows.filter(r => (r.visual || '').trim() && !P.frames[r.id]); if (!todo.length) return;
+  batchCtl = new AbortController(); const b = $('#batch'); b.disabled = false; let done = 0;
+  for (const r of todo) {
+    if (batchCtl.signal.aborted) break;
+    b.textContent = `繪製中 ${done + 1}/${todo.length} · 點此停止`;
+    const ok = await sketch(r); if (!ok && !batchCtl.signal.aborted && !ctls.size) { /* continue with next */ }
+    done++;
+  }
+  batchCtl = null; updateBatchBtn(); toast('草圖批次完成，可逐格按「重畫草圖」調整');
+}
+
+/* ---------- projects ---------- */
+function listItems() {
+  const base = db ? [...dbList.values()] : memList.slice();
+  const others = base.filter(x => x.id !== P.id).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  return [P, ...others];
+}
+function renderProjects() {
+  const box = $('#plist'); box.replaceChildren();
+  listItems().forEach(p => {
+    const cur = p.id === P.id, d = p.updated ? new Date(p.updated) : null;
+    const meta = [p.client, (p.rows || []).length + ' 鏡', d ? d.toLocaleDateString('zh-TW') : ''].filter(Boolean).join(' · ');
+    const del = h('button', { class: 'btn sm', type: 'button', text: '刪除' }); let armed = null;
+    del.addEventListener('click', () => {
+      if (armed) { clearTimeout(armed); deleteProject(p.id); return; }
+      del.textContent = '再按一次確認'; armed = setTimeout(() => { armed = null; del.textContent = '刪除'; }, 3000);
+    });
+    box.append(h('div', { class: 'pitem' },
+      h('div', { class: 'pt' }, h('b', { text: (cur ? P.title : p.title) || '未命名劇本' }), h('small', { text: meta })),
+      cur ? h('span', { class: 'badge', text: P._pristine && db ? '目前・未存檔' : '目前' }) : h('button', { class: 'btn sm', type: 'button', onclick: () => openProject(p.id), text: '開啟' }),
+      del));
+  });
+  $('#storeNote').textContent = db ? '專案存在你自己的私人空間，只有你能看到；圖片與文字都會自動存檔。' : '目前無法使用雲端存檔：內容只留在這個分頁，請用「備份目前專案（JSON）」保存。';
+}
+async function openData(d) {
+  P = d.frames && !d._fromDb ? d : hydrate(d); lsSet('sb.last', P.id); subFrames(); renderAll();
+}
+async function openProject(id) {
+  await flushNow();
+  const src = db ? dbList.get(id) : memList.find(x => x.id === id); if (!src) return;
+  if (db) { P = hydrate(src); lsSet('sb.last', P.id); subFrames(); renderAll(); } else { P = src; renderAll(); }
+  window.scrollTo({ top: 0 });
+}
+async function newProject() {
+  await flushNow(); P = blankProject(); if (!db) memList.push(P); subFrames(); renderAll();
+}
+async function dupProject() {
+  await flushNow();
+  const c = hydrate(serialize(P)); c.id = 'p' + rid(); c.title = (P.title || '未命名劇本') + '（副本）';
+  const map = {}; c.rows = c.rows.map(r => { const n = 'r' + rid(); map[r.id] = n; return { ...r, id: n }; });
+  const frames = {}; Object.keys(P.frames).forEach(k => { if (map[k]) frames[map[k]] = clone(P.frames[k]); });
+  c.frames = frames; c.updated = Date.now(); c._pristine = false;
+  if (db && uid) { try { await db.doc(ppath(c.id)).set(serialize(c)); for (const k of Object.keys(frames)) await db.doc(ppath(c.id)).collection('frames').doc(k).set({ ...frames[k], updated: Date.now() }); } catch { toast('建立副本失敗'); return; } }
+  else memList.push(c);
+  P = c; subFrames(); renderAll(); toast('已建立副本');
+}
+async function deleteProject(id) {
+  const src = id === P.id ? P : (db ? dbList.get(id) : memList.find(x => x.id === id));
+  const ids = ((src && src.rows) || []).map(r => r.id);
+  if (id === P.id) { clearTimeout(saveTimer); saveTimer = null; dirty = false; }
+  if (db && uid) {
+    try { for (const rr of ids) await db.doc(ppath(id)).collection('frames').doc(rr).delete(); await db.doc(ppath(id)).delete(); }
+    catch { toast('刪除失敗，請稍後再試'); return; }
+    dbList.delete(id);
+  } else memList = memList.filter(x => x.id !== id);
+  if (id === P.id) {
+    const rest = db ? [...dbList.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0)) : memList;
+    if (rest.length) { if (db) { P = hydrate(rest[0]); } else P = rest[0]; }
+    else { P = blankProject(); if (!db) memList.push(P); }
+    subFrames(); renderAll();
+  } else renderProjects();
+}
+function safeName(s) { return (s || '未命名').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60); }
+async function exportJson() {
+  if (!dl) { toast('此環境無法儲存檔案'); return; }
+  const data = JSON.stringify({ app: 'script-board', v: 1, project: serialize(P), frames: P.frames }, null, 1);
+  try { await dl.save({ filename: safeName(P.title) + '.json', data }); toast('已備份'); } catch (e) { if (!e || e.code !== 'declined') toast('備份失敗'); }
+}
+async function importJson(file) {
+  try {
+    const o = JSON.parse(await file.text()); if (!o || !o.project || !Array.isArray(o.project.rows)) throw 0;
+    await flushNow();
+    const c = hydrate(o.project); c.id = 'p' + rid(); c.updated = Date.now();
+    const map = {}; c.rows = c.rows.map(r => { const n = 'r' + rid(); map[r.id] = n; return { ...r, id: n }; });
+    const frames = {}; Object.keys(o.frames || {}).forEach(k => { if (map[k]) frames[map[k]] = o.frames[k]; });
+    if (db && uid) { await db.doc(ppath(c.id)).set(serialize(c)); for (const k of Object.keys(frames)) await db.doc(ppath(c.id)).collection('frames').doc(k).set({ ...frames[k], updated: Date.now() }); }
+    else memList.push(c);
+    c.frames = frames; c._pristine = false; P = c; subFrames(); renderAll(); toast('已匯入');
+  } catch { toast('這不是有效的備份檔'); }
+}
+
+/* ---------- PDF ---------- */
+function svgToPng(svg) {
+  return new Promise((res, rej) => {
+    const img = new Image(); img.onload = () => {
+      const w = 960, hh = Math.round(w * (img.naturalHeight || 9) / (img.naturalWidth || 16));
+      const c = document.createElement('canvas'); c.width = w; c.height = hh; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, hh); x.drawImage(img, 0, 0, w, hh); res(c.toDataURL('image/png'));
+    }; img.onerror = rej; img.src = svgUrl(svg);
+  });
+}
+const TAGC = { visual: '#3B4654', sup: '#9A5A00', vo: '#2457D6', dia: '#17724C', sfx: '#6D3AB5' };
+function ptag(k) { const [t, c] = KINDS[k]; return h('span', { class: 'tg', style: 'background:' + TAGC[c], text: t.split(' ')[0] }); }
+function ptext(r, k) { return r[k] ? h('div', { class: 't' }, ptag(k), r[k]) : null; }
+function pdfMeta(label, total) {
+  const kv = (k, v) => h('div', {}, h('i', { text: k }), v || '—');
+  return h('div', { class: 'pdfmeta' }, h('h1', { text: P.title || '未命名劇本' }),
+    h('div', { class: 'grid' }, kv('客戶', P.client), kv('產品／主題', P.product), kv('撰稿', P.writer), kv('版本', P.version),
+      kv('日期', P.date), kv('目標長度', P.target ? P.target + ' 秒' : ''), kv('預估長度', fmtN(total) + ' 秒'), kv('畫幅', P.ratio)),
+    P.message ? h('div', { class: 'msg', text: P.message }) : null);
+}
+function pdfPage(host, pages, label) {
+  const pg = h('div', { class: 'pdfpage' }), foot = h('div', { class: 'pdffoot' }), body = h('div', { class: 'pdfbody' });
+  pg.append(h('div', { class: 'pdfhead' }, h('span', { text: label }), h('span', { text: P.client || '' })), body, foot);
+  host.append(pg); const o = { pg, body, foot }; pages.push(o); return o;
+}
+function pdfSection(host, pages, k, pngs) {
+  const label = k === 'board' ? '分鏡 STORYBOARD' : '劇本 AV SCRIPT', total = P.rows.reduce((s, r) => s + secOf(r), 0);
+  const colHead = () => k === 'board'
+    ? h('div', { class: 'pcol b' }, h('span', { text: '鏡號' }), h('span', { text: '畫格' }), h('span', { text: '旁白 · 字幕 · 台詞' }))
+    : h('div', { class: 'pcol s' }, h('span', { text: '鏡號' }), h('span', { text: '畫面' }), h('span', { text: '聲音' }), h('span', { text: '秒', style: 'text-align:right' }));
+  let pg = pdfPage(host, pages, label), count = 0, t = 0;
+  pg.body.append(pdfMeta(label, total), colHead());
+  P.rows.forEach((r, i) => {
+    const d = secOf(r), n = h('div', { class: 'n' }, pad2(i + 1), h('small', { text: fmtT(t) }));
+    let row;
+    if (k === 'board') {
+      const [a, b] = RATIOS[P.ratio], fw = 330, fh = Math.round(fw * b / a), src = pngs[r.id];
+      const fr = src ? h('img', { class: 'fr', src, style: `width:${fw}px;height:${fh}px` }) : h('div', { class: 'fr empty', style: `width:${fw}px;height:${fh}px` });
+      row = h('div', { class: 'pr b' }, n,
+        h('div', {}, fr, r.shot ? h('div', { class: 'shot', style: 'margin-top:5px', text: r.shot }) : null, r.visual ? h('div', { class: 't', style: 'margin-top:3px', text: r.visual }) : null),
+        h('div', {}, ptext(r, 'vo'), ptext(r, 'super'), ptext(r, 'dialogue'), ptext(r, 'sfx'), h('div', { class: 'sec', text: d ? fmtN(d) + ' 秒' : '' })));
+    } else {
+      row = h('div', { class: 'pr s' }, n,
+        h('div', {}, r.shot ? h('div', { class: 'shot', text: r.shot }) : null, r.visual ? h('div', { class: 't', text: r.visual }) : null, ptext(r, 'super')),
+        h('div', {}, ptext(r, 'vo'), ptext(r, 'dialogue'), ptext(r, 'sfx')), h('div', { class: 'sec', text: d ? fmtN(d) : '' }));
+    }
+    t += d; pg.body.append(row); count++;
+    if (pg.body.scrollHeight > pg.body.clientHeight + 1 && count > 1) {
+      row.remove(); pg = pdfPage(host, pages, label); pg.body.append(colHead(), row); count = 1;
+    }
+  });
+}
+async function exportPdf(kind) {
+  if (!dl) { toast('此環境無法儲存檔案'); return; }
+  if (!window.html2canvas || !window.jspdf) { toast('PDF 元件沒有載入成功，請檢查網路後重試'); return; }
+  const btn = $('#btnPdf'); btn.disabled = true; btn.textContent = '正在產生 PDF…';
+  const host = h('div', { class: 'pdfhost' }); document.body.append(host);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const pngs = {}; for (const r of P.rows) { const f = P.frames[r.id]; if (f) pngs[r.id] = f.kind === 'svg' ? await svgToPng(f.data) : f.data; }
+    const kinds = kind === 'both' ? ['script', 'board'] : [mode], pages = [];
+    kinds.forEach(k => pdfSection(host, pages, k, pngs));
+    pages.forEach((p, i) => { p.foot.textContent = `${P.title || ''} · ${i + 1} / ${pages.length}`; });
+    await Promise.all([...host.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => {}) : null));
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    for (let i = 0; i < pages.length; i++) {
+      const cv = await window.html2canvas(pages[i].pg, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      if (i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+    }
+    const nm = safeName(P.title) + (kind === 'both' ? '-劇本分鏡' : mode === 'board' ? '-分鏡' : '-劇本') + '.pdf';
+    await dl.save({ filename: nm, data: pdf.output('arraybuffer') });
+    toast('PDF 已產生');
+  } catch (e) { if (!e || e.code !== 'declined') toast('匯出失敗，請再試一次'); }
+  finally { host.remove(); btn.disabled = false; btn.textContent = '匯出 PDF ▾'; }
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; lsSet('sb.mode', mode); renderRows(); }));
+$('#addRow').addEventListener('click', () => addRow(P.rows.length));
+$('#batch').addEventListener('click', batchSketch);
+$('#btnProjects').addEventListener('click', () => { const p = $('#projectsPanel'); p.hidden = !p.hidden; $('#btnProjects').setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) renderProjects(); });
+$('#pNew').addEventListener('click', newProject);
+$('#pDup').addEventListener('click', dupProject);
+$('#pExport').addEventListener('click', exportJson);
+$('#pImport').addEventListener('click', () => $('#importFile').click());
+$('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importJson(f); e.target.value = ''; });
+const menu = $('#pdfMenu');
+$('#btnPdf').addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; $('#btnPdf').setAttribute('aria-expanded', String(!menu.hidden)); });
+menu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; exportPdf(b.dataset.k); });
+document.addEventListener('click', e => { if (!e.target.closest('#pdfWrap')) menu.hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
+
+renderAll();
+
+async function cap(n) { try { return window.claude && window.claude.use ? await window.claude.use(n) : null; } catch { return null; } }
+(async () => {
+  const [d, u, s, dn] = await Promise.all([cap('db'), cap('user'), cap('sample'), cap('downloads')]);
+  sampleFn = s; dl = dn;
+  if (!dl) { $('#btnPdf').disabled = true; $('#btnPdf').title = '此環境無法儲存檔案'; }
+  refreshAllActions();
+  try { uid = u ? await u.id() : null; } catch { uid = null; }
+  if (d && uid) {
+    db = d; setSave('正在連接存檔…');
+    const slow = setTimeout(() => setSave('存檔讀取較慢，仍在嘗試…'), 10000);
+    subFrames();
+    db.collection(`data/users/${uid}`).onSnapshot(snap => {
+      clearTimeout(slow);
+      dbList = new Map(); snap.docs.forEach(x => { if (!x.id.startsWith('proj-')) return; const o = clone(x.data()); o.id = x.id.slice(5); dbList.set(o.id, o); });
+      if (!listLoaded) {
+        listLoaded = true;
+        if (P._pristine && dbList.size) {
+          const last = dbList.get(lsGet('sb.last')) || [...dbList.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+          P = hydrate(last); subFrames(); renderAll();
+        }
+        setSave('已連接存檔');
+      }
+      renderProjects();
+    }, () => { clearTimeout(slow); db = null; setSave('存檔不可用（可用 JSON 備份）'); renderProjects(); });
+  } else { setSave('未啟用雲端存檔'); renderProjects(); }
+})();
+})();
+</script>
+
+</body></html>
